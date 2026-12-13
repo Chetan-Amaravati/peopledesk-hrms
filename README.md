@@ -1,7 +1,7 @@
 # PeopleDesk HRMS — HR Operations Practical Assessment
 
 **Live Web App:** https://peopledesk-hrms-zeta.vercel.app  
-**GitHub Repository:** https://github.com/Chetan-Amaravati/peoppledesk-hsrm
+**GitHub Repository:** https://github.com/Chetan-Amaravati/peopledesk-hrms
 
 PeopleDesk HRMS is a desktop-first HR Operations management system built for **November 2026** (30 days, Sunday weekly off) using dummy employee data (`data/seed.json`). It pairs a formula-driven Excel submission workbook (`data/PeopleDesk_HRMS_Workbook.xlsx`) with an interactive React + Vite web application whose calculations match the workbook and `docs/expected-results.md` down to the rupee.
 
@@ -113,6 +113,6 @@ npm run build   # Builds production bundle into app/dist
 
 ## Deployment (Vercel)
 
-1. Import `Chetan-Amaravati/peoppledesk-hsrm` on Vercel.
+1. Import `Chetan-Amaravati/peopledesk-hrms` on Vercel.
 2. Set **Root Directory** to `app` and **Framework Preset** to `Vite`.
 3. Leave Environment Variables empty and deploy — `app/vercel.json` handles direct route refreshes.

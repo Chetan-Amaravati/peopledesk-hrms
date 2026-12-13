@@ -1,0 +1,19 @@
+# Dependencies & build output
+node_modules/
+app/node_modules/
+app/dist/
+
+# Vercel local link metadata
+.vercel/
+app/.vercel/
+
+# Logs & local environment files
+npm-debug.log*
+*.local
+.env
+.env.*
+
+# OS / Office temp files
+.DS_Store
+Thumbs.db
+~$*.xlsx

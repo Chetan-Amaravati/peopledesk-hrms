@@ -279,6 +279,8 @@ export function ReportsPage() {
       triggerDownload(buffer, config.filename);
       logAudit('Export Report', config.sheetName, '-', config.filename);
       setExportBanner(`Exported ${config.filename} (${config.rows.length} rows) and logged to Audit Trail.`);
+    } catch (error) {
+      setExportBanner(`Excel export failed: ${error?.message || 'Unexpected workbook error'}`);
     } finally {
       setExporting(false);
     }

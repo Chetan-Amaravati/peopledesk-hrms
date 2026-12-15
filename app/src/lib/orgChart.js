@@ -4,7 +4,6 @@
  *  - Employee bulk CSV / Excel parsing, row-by-row validation preview, and master export
  *  - Per-employee KYC document derivation synced with Onboarding records
  */
-import ExcelJS from 'exceljs';
 import { formatDate, generateCompanyEmployeeId } from './formatters.js';
 
 export const DEPT_COLOR_MAP = {
@@ -393,6 +392,7 @@ export async function parseEmployeeImportFile(file) {
   if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
     try {
       const buf = await file.arrayBuffer();
+      const { default: ExcelJS } = await import('exceljs');
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(buf);
       const sheet = wb.worksheets[0];
@@ -591,6 +591,7 @@ export async function buildEmployeeMasterWorkbook(
   salaryStructures = {},
   { companyName = 'PeopleDesk HRMS', templateOnly = false, includeUnmaskedSalary = false } = {}
 ) {
+  const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(templateOnly ? 'Import Template' : 'Employee Master');
 

@@ -1,20 +1,29 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { HrmsProvider, useHrms } from './context/HrmsContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { Layout } from './components/Layout.jsx';
-import { LoginPage } from './pages/LoginPage.jsx';
-import { DashboardPage } from './pages/DashboardPage.jsx';
-import { EmployeesPage } from './pages/EmployeesPage.jsx';
-import { OrgChartPage } from './pages/OrgChartPage.jsx';
-import { AttendancePage } from './pages/AttendancePage.jsx';
-import { LeavePage } from './pages/LeavePage.jsx';
-import { PayrollPage } from './pages/PayrollPage.jsx';
-import { OnboardingPage } from './pages/OnboardingPage.jsx';
-import { ReportsPage } from './pages/ReportsPage.jsx';
-import { WorkflowPage } from './pages/WorkflowPage.jsx';
-import { AuditLogPage } from './pages/AuditLogPage.jsx';
-import { SettingsPage } from './pages/SettingsPage.jsx';
+
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx').then((m) => ({ default: m.LoginPage })));
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx').then((m) => ({ default: m.DashboardPage })));
+const EmployeesPage = lazy(() => import('./pages/EmployeesPage.jsx').then((m) => ({ default: m.EmployeesPage })));
+const OrgChartPage = lazy(() => import('./pages/OrgChartPage.jsx').then((m) => ({ default: m.OrgChartPage })));
+const AttendancePage = lazy(() => import('./pages/AttendancePage.jsx').then((m) => ({ default: m.AttendancePage })));
+const LeavePage = lazy(() => import('./pages/LeavePage.jsx').then((m) => ({ default: m.LeavePage })));
+const PayrollPage = lazy(() => import('./pages/PayrollPage.jsx').then((m) => ({ default: m.PayrollPage })));
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage.jsx').then((m) => ({ default: m.OnboardingPage })));
+const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx').then((m) => ({ default: m.ReportsPage })));
+const WorkflowPage = lazy(() => import('./pages/WorkflowPage.jsx').then((m) => ({ default: m.WorkflowPage })));
+const AuditLogPage = lazy(() => import('./pages/AuditLogPage.jsx').then((m) => ({ default: m.AuditLogPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx').then((m) => ({ default: m.SettingsPage })));
+
+function RouteFallback() {
+  return (
+    <div className="min-h-screen bg-[#F4F6F9] dark:bg-slate-950 flex items-center justify-center">
+      <div className="h-8 w-8 rounded-full border-2 border-slate-300 border-t-[#0F8B8D] animate-spin" aria-label="Loading page" />
+    </div>
+  );
+}
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { session } = useHrms();
@@ -33,7 +42,8 @@ function AppRoutes() {
   return (
     <ThemeProvider accentColor={company?.accentColor || '#0F8B8D'}>
       <BrowserRouter>
-        <Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
             path="/"
@@ -123,8 +133,9 @@ function AppRoutes() {
               </ProtectedRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </ThemeProvider>
   );

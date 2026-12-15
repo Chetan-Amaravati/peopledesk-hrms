@@ -2,7 +2,6 @@
  * Pure report & summary calculations (headcount movement, attrition, onboarding progress,
  * dashboard aggregations, 5 management reports, and ExcelJS export).
  */
-import ExcelJS from 'exceljs';
 import { summarizeAllAttendance } from './attendance.js';
 import { summarizeLeavesByEmployee, summarizeLeavesByType } from './leave.js';
 import { calculatePayrollSummary } from './payroll.js';
@@ -353,6 +352,7 @@ export async function buildReportWorkbook({
   rows = [],
   footerRow = null,
 }) {
+  const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'PeopleDesk HRMS';
   workbook.created = new Date();

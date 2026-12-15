@@ -5,6 +5,8 @@
 
 PeopleDesk HRMS is a desktop-first HR Operations management system built for **November 2026** (30 days, Sunday weekly off) using dummy employee data (`data/seed.json`). It pairs a formula-driven Excel submission workbook (`data/PeopleDesk_HRMS_Workbook.xlsx`) with an interactive React + Vite web application whose calculations match the workbook and `docs/expected-results.md` down to the rupee.
 
+The demo includes two isolated workspaces—NexaCore Technologies and Veridian Retail—with CEO, HR Admin, Manager and Employee logins. Shared company changes sync immediately across open browser tabs using `BroadcastChannel` with a `localStorage` fallback.
+
 ---
 
 ## Core Modules & Features
@@ -44,7 +46,7 @@ Additional UX highlights: `Ctrl + K` Quick Jump command modal, persistent `local
 
 ## Verified November 2026 Metrics
 
-All web application formulas live as pure functions in `app/src/lib/` (`attendance.js`, `leave.js`, `payroll.js`, `reports.js`, `formatters.js`) and are verified by **34 Vitest unit tests** against `docs/expected-results.md`:
+All web application formulas live as pure functions in `app/src/lib/` (`attendance.js`, `leave.js`, `payroll.js`, `reports.js`, `formatters.js`) and are verified by **41 Vitest unit tests** against `docs/expected-results.md`:
 
 - **Headcount & Attrition**: Opening `9`, New Joiners `1` (`EMP004` Meera Iyer, joined `09-Nov-2026`), Exits `1` (`EMP009` Vikram Singh, last day `30-Nov-2026`), Closing `9`, Monthly Attrition **`11.1%`**.
 - **Attendance**: Company Average **`98.0%`** (`223 / 244` working days), Total Late Marks `15`, Total Absent Days `5`.
@@ -81,7 +83,7 @@ peopledesk-hrms/
 │   │   ├── context/              # HrmsContext (useReducer + localStorage + audit logging)
 │   │   ├── data/seed.json        # Seed data copied from root data/seed.json
 │   │   ├── lib/                  # Pure HR business rules + Vitest test suite (__tests__/hrms.test.js)
-│   │   └── pages/                # 10 application screens
+│   │   └── pages/                # Dashboard, directory, org chart, attendance, leave, payroll, onboarding, reports, workflow, audit and settings
 │   ├── vercel.json               # SPA routing rewrite for Vercel
 │   └── package.json
 ├── data/
@@ -104,7 +106,7 @@ peopledesk-hrms/
 ```bash
 cd app
 npm install
-npm test        # Runs 34 Vitest unit tests verifying attendance, leave, payroll, and report math
+npm test        # Runs 41 Vitest unit tests verifying attendance, leave, payroll, reports, roles, and multi-company rules
 npm run dev     # Starts local dev server (http://localhost:5173)
 npm run build   # Builds production bundle into app/dist
 ```

@@ -45,7 +45,7 @@ const PAYROLL_STAGES = [
 ];
 
 export function PayrollPage() {
-  const { state, dispatch } = useHrms();
+  const { session, state, dispatch } = useHrms();
   const [payslipEmpId, setPayslipEmpId] = useState(null);
   const [editEmpId, setEditEmpId] = useState(null);
   const [salaryForm, setSalaryForm] = useState(null);
@@ -53,6 +53,8 @@ export function PayrollPage() {
   const [confirmNextStatus, setConfirmNextStatus] = useState(null);
   const [registerFilter, setRegisterFilter] = useState('all');
 
+  const isHrAdmin = session?.role === 'hr_admin';
+  const isEmployeeRole = session?.role === 'employee';
   const isLocked = state.payrollStatus !== 'Draft';
 
   const attendanceSummary = useMemo(
@@ -61,16 +63,21 @@ export function PayrollPage() {
     [state.employees, state.attendance, state.settings]
   );
 
-  const payroll = useMemo(
-    () =>
-      calculatePayrollSummary(
-        state.employees,
-        state.salaryStructures,
-        attendanceSummary.byEmployee,
-        state.settings
-      ),
-    [state.employees, state.salaryStructures, attendanceSummary, state.settings]
-  );
+  const payroll = useMemo(() => {
+    const full = calculatePayrollSummary(
+      state.employees,
+      state.salaryStructures,
+      attendanceSummary.byEmployee,
+      state.settings
+    );
+    if (isEmployeeRole && session?.empId) {
+      return {
+        ...full,
+        rows: full.rows.filter((r) => r.empId === session.empId),
+      };
+    }
+    return full;
+  }, [state.employees, state.salaryStructures, attendanceSummary, state.settings, isEmployeeRole, session?.empId]);
 
   const visibleRows = useMemo(() => {
     if (registerFilter === 'esi') {
@@ -262,9 +269,9 @@ export function PayrollPage() {
           <Button
             size="sm"
             variant="ghost"
-            disabled={isLocked}
+            disabled={isLocked || !isHrAdmin}
             onClick={(e) => openEditDrawer(row, e)}
-            title={isLocked ? 'Unlock by resetting demo data' : 'Edit salary structure'}
+            title={!isHrAdmin ? 'HR Admin only' : isLocked ? 'Month locked' : 'Edit salary structure'}
           >
             <Edit2 className="h-3.5 w-3.5" />
           </Button>
@@ -369,13 +376,13 @@ export function PayrollPage() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              {state.payrollStatus === 'Draft' && (
+              {isHrAdmin && state.payrollStatus === 'Draft' && (
                 <Button onClick={() => setConfirmNextStatus('Processed')}>
                   <Lock className="h-4 w-4" />
                   Process & Lock Payroll
                 </Button>
               )}
-              {state.payrollStatus === 'Processed' && (
+              {isHrAdmin && state.payrollStatus === 'Processed' && (
                 <Button variant="navy" onClick={() => setConfirmNextStatus('Paid')}>
                   <CheckCircle2 className="h-4 w-4" />
                   Mark as Paid
@@ -384,7 +391,7 @@ export function PayrollPage() {
               {state.payrollStatus === 'Paid' && (
                 <Badge tone="green" dot>
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  November 2026 Payroll Paid & Locked
+                  {state.month} Payroll Paid & Locked
                 </Badge>
               )}
             </div>
@@ -401,45 +408,47 @@ export function PayrollPage() {
           )}
         </Card>
 
-        {/* Top KPI Cards */}
-        <div className="grid grid-cols-4 gap-4">
-          <StatCard
-            label="Total Net Pay (5 Employees)"
-            value={formatCurrency(payroll.totals.netPay)}
-            subtext={`Earned gross: ${formatCurrency(payroll.totals.earnedGross)}`}
-            icon={IndianRupee}
-            tone="teal"
-          />
-          <StatCard
-            label="PF Payable (Emp + Er)"
-            value={formatCurrency(payroll.pfPayableTotal)}
-            subtext={`${formatCurrency(payroll.totals.pfEmployee)} + ${formatCurrency(
-              payroll.totals.pfEmployer
-            )} · Due 15-Dec-2026`}
-            icon={Building2}
-            tone="navy"
-          />
-          <StatCard
-            label="ESI Payable (Emp + Er)"
-            value={formatCurrency(payroll.esiPayableTotal)}
-            subtext={`${formatCurrency(payroll.totals.esiEmployee)} + ${formatCurrency(
-              payroll.totals.esiEmployer
-            )} · Due 15-Dec-2026`}
-            icon={ShieldAlert}
-            tone="amber"
-          />
-          <StatCard
-            label="Total Employer Cost"
-            value={formatCurrency(payroll.totals.employerCost)}
-            subtext={`PT payable: ${formatCurrency(payroll.ptPayableTotal)}`}
-            icon={CheckCircle2}
-            tone="green"
-          />
-        </div>
+        {/* Top KPI Cards (hidden when Employee views own single payslip row) */}
+        {!isEmployeeRole && (
+          <div className="grid grid-cols-4 gap-4">
+            <StatCard
+              label={`Total Net Pay (${payroll.rows.length} Employees)`}
+              value={formatCurrency(payroll.totals.netPay)}
+              subtext={`Earned gross: ${formatCurrency(payroll.totals.earnedGross)}`}
+              icon={IndianRupee}
+              tone="teal"
+            />
+            <StatCard
+              label="PF Payable (Emp + Er)"
+              value={formatCurrency(payroll.pfPayableTotal)}
+              subtext={`${formatCurrency(payroll.totals.pfEmployee)} + ${formatCurrency(
+                payroll.totals.pfEmployer
+              )} · Due 15th next month`}
+              icon={Building2}
+              tone="navy"
+            />
+            <StatCard
+              label="ESI Payable (Emp + Er)"
+              value={formatCurrency(payroll.esiPayableTotal)}
+              subtext={`${formatCurrency(payroll.totals.esiEmployee)} + ${formatCurrency(
+                payroll.totals.esiEmployer
+              )} · Due 15th next month`}
+              icon={ShieldAlert}
+              tone="amber"
+            />
+            <StatCard
+              label="Total Employer Cost"
+              value={formatCurrency(payroll.totals.employerCost)}
+              subtext={`PT payable: ${formatCurrency(payroll.ptPayableTotal)}`}
+              icon={CheckCircle2}
+              tone="green"
+            />
+          </div>
+        )}
 
         {/* Payroll Register Table */}
         <Card
-          title="November 2026 Payroll Register (Rs)"
+          title={isEmployeeRole ? `My Payslip (${state.month})` : `${state.month} Payroll Register (Rs)`}
           subtitle="Click any employee row to open their printable payslip. All figures follow Settings and Attendance unpaid days."
           action={
             <div className="inline-flex items-center gap-1 rounded-xl bg-slate-100/90 p-1 border border-slate-200/60">
@@ -477,7 +486,7 @@ export function PayrollPage() {
             keyField="empId"
             onRowClick={(row) => setPayslipEmpId(row.empId)}
             footer={
-              registerFilter === 'all' ? (
+              !isEmployeeRole && registerFilter === 'all' ? (
                 <tr className="text-[13px]">
                   <td className="px-2 py-2.5 text-[#1F3A5F]" colSpan={2}>
                     TOTAL ({payroll.rows.length} Employees)
@@ -521,16 +530,17 @@ export function PayrollPage() {
         </Card>
 
         {/* Statutory Summary & Interactive Compliance Explainers */}
-        <div className="grid grid-cols-2 gap-5">
-          <Card
-            title="Statutory Remittance Summary"
-            subtitle="Statutory challan due date: 15th of the following month (15-Dec-2026)"
-            action={
-              <Badge tone="navy" dot>
-                Due 15-Dec-2026
-              </Badge>
-            }
-          >
+        {!isEmployeeRole && (
+          <div className={state.id === 'comp_nexacore' ? 'grid grid-cols-2 gap-5' : 'grid grid-cols-1 gap-5'}>
+            <Card
+              title="Statutory Remittance Summary"
+              subtitle="Statutory challan due date: 15th of the following month"
+              action={
+                <Badge tone="navy" dot>
+                  Due 15th Next Month
+                </Badge>
+              }
+            >
             <div className="space-y-4 text-sm">
               {remittanceItems.map((item) => {
                 const sharePct = Math.min(
@@ -575,12 +585,13 @@ export function PayrollPage() {
                 </span>
               </div>
             </div>
-          </Card>
+            </Card>
 
-          <Card
-            title="Why ESI & PF Behave This Way"
-            subtitle="Click any employee pill to inspect the exact calculation on their payslip"
-          >
+            {state.id === 'comp_nexacore' && (
+              <Card
+                title="Why ESI & PF Behave This Way"
+                subtitle="Click any employee pill to inspect the exact calculation on their payslip"
+              >
             <div className="space-y-3.5 text-xs text-slate-700 leading-relaxed">
               <div className="rounded-xl bg-teal-50/60 border border-teal-200/80 p-3.5 space-y-2.5">
                 <div className="flex items-start gap-2.5">
@@ -671,8 +682,10 @@ export function PayrollPage() {
                 </div>
               </div>
             </div>
-          </Card>
-        </div>
+            </Card>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Edit Salary Structure Drawer */}

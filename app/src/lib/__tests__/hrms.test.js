@@ -25,10 +25,39 @@ import {
 import {
   formatCurrency,
   formatDate,
+  generateCompanyEmployeeId,
+  maskBankAccount,
   maskEmail,
   maskMobile,
+  maskPan,
   numberToIndianWords,
 } from '../formatters.js';
+import {
+  buildEmployeeMasterWorkbook,
+  buildOrgHierarchyGraph,
+  getEmployeeDocumentsList,
+  parseCsvText,
+  validateBulkEmployeeRows,
+} from '../orgChart.js';
+import {
+  buildAttendanceCalendarEvents,
+  buildLeaveCalendarEvents,
+  buildLiveWhoIsInBoard,
+  calculateTotalBreakMinutes,
+} from '../attendanceCalendar.js';
+import { createInitialMultiCompanyState, DEMO_ACCOUNTS } from '../../data/demoCompanies.js';
+import {
+  canApproveRequest,
+  computePunchMetrics,
+  countLeaveDaysV2,
+  findTeammatesOnLeave,
+  getMonthsTouchedByRange,
+  getTeamSubtreeIds,
+  isPayrollMonthLocked,
+  summarizeMonthAttendance,
+  validateLeaveRequestV2,
+  wouldCreateManagerCycle,
+} from '../v2Rules.js';
 
 describe('Attendance calculations (November 2026)', () => {
   const { byEmployee, companyAvgAttendancePct, totalLateMarks, totalAbsentDays } =
@@ -309,5 +338,254 @@ describe('M4 helpers (dashboard, 5 reports & ExcelJS export)', () => {
       },
     });
     expect(buffer.byteLength).toBeGreaterThan(2000);
+  });
+});
+
+describe('v2 Multi-Company Dataset & SaaS Business Rules', () => {
+  const root = createInitialMultiCompanyState();
+  const compA = root.companies.comp_nexacore;
+  const compB = root.companies.comp_veridian;
+
+  it('creates 2 isolated companies with 40 employees in Company A 4-level hierarchy', () => {
+    expect(Object.keys(root.companies)).toEqual(['comp_nexacore', 'comp_veridian']);
+    expect(compA.employees.length).toBe(40);
+    expect(compB.employees.length).toBe(12);
+    expect(DEMO_ACCOUNTS.length).toBe(8);
+
+    // 4-level hierarchy check
+    const levels = new Set(compA.employees.map((e) => e.level));
+    expect(levels).toEqual(new Set([1, 2, 3, 4]));
+
+    // Zero employee ID overlap between Company A and Company B
+    const idsA = new Set(compA.employees.map((e) => e.id));
+    for (const emp of compB.employees) {
+      expect(idsA.has(emp.id)).toBe(false);
+    }
+
+    // Preserves EMP001-EMP010 November 2026 numbers unchanged (and all 40 have salary structures)
+    expect(Object.keys(compA.salaryStructures).length).toBe(40);
+    const coreTen = compA.employees.slice(0, 10);
+    const baselineFiveStructs = Object.fromEntries(
+      Object.keys(seed.salaryStructures).map((id) => [id, compA.salaryStructures[id]])
+    );
+    const corePayroll = calculatePayrollSummary(
+      coreTen,
+      baselineFiveStructs,
+      summarizeAllAttendance(coreTen, compA.attendanceByMonth['2026-11'], compA.settings).byEmployee,
+      compA.settings
+    );
+    expect(corePayroll.totals.netPay).toBe(173961);
+    expect(corePayroll.rows.find((r) => r.empId === 'EMP008').netPay).toBe(15887);
+    expect(corePayroll.rows.find((r) => r.empId === 'EMP005').pfEmployee).toBe(3000);
+    expect(corePayroll.rows.find((r) => r.empId === 'EMP004').netPay).toBe(16368);
+  });
+
+  it('supports 28, 30, and 31-day months and cross-month leave spans', () => {
+    expect(summarizeMonthAttendance(compA.employees, compA.attendanceByMonth['2026-10'], '2026-10', compA.settings).daysInMonth).toBe(31);
+    expect(summarizeMonthAttendance(compA.employees, compA.attendanceByMonth['2026-11'], '2026-11', compA.settings).daysInMonth).toBe(30);
+    expect(summarizeMonthAttendance(compA.employees, {}, '2027-02', compA.settings).daysInMonth).toBe(28);
+
+    expect(getMonthsTouchedByRange('2026-11-28', '2026-12-02')).toEqual(['2026-11', '2026-12']);
+    expect(countLeaveDaysV2('2026-12-24', '2026-12-26', { holidays: compA.holidays })).toBe(2); // skips Dec 25 Christmas
+    expect(countLeaveDaysV2('2026-12-18', '2026-12-18', { isHalfDay: true })).toBe(0.5);
+  });
+
+  it('enforces pending leave reservation, overlap, month lock, self-approval, and circular manager guards', () => {
+    // Pending leave L009 (EMP006 SL 2 days) reserves balance and blocks overlap
+    const overlapCheck = validateLeaveRequestV2(
+      { empId: 'EMP006', type: 'SL', from: '2026-12-15', to: '2026-12-16', reason: 'Test' },
+      { leaves: compA.leaves, leaveUsedTillOct: compA.leaveUsedTillOct, settings: compA.settings, holidays: compA.holidays, payrollRuns: compA.payrollRuns }
+    );
+    expect(overlapCheck.valid).toBe(false);
+    expect(overlapCheck.errors.overlap).toBeTruthy();
+
+    // Locked October payroll blocks October leave requests
+    expect(isPayrollMonthLocked(compA.payrollRuns, '2026-10')).toBe(true);
+    const lockedCheck = validateLeaveRequestV2(
+      { empId: 'EMP008', type: 'CL', from: '2026-10-15', to: '2026-10-15', reason: 'Backdated' },
+      { leaves: compA.leaves, leaveUsedTillOct: compA.leaveUsedTillOct, settings: compA.settings, holidays: compA.holidays, payrollRuns: compA.payrollRuns }
+    );
+    expect(lockedCheck.valid).toBe(false);
+    expect(lockedCheck.errors.lock).toBeTruthy();
+
+    // Self-approval blocked
+    expect(canApproveRequest('EMP008', 'EMP008')).toBe(false);
+    expect(canApproveRequest('EMP007', 'EMP008')).toBe(true);
+
+    // Circular reporting blocked (CEO EMP011 cannot report to EMP005)
+    expect(wouldCreateManagerCycle(compA.employees, 'EMP011', 'EMP005')).toBe(true);
+    expect(wouldCreateManagerCycle(compA.employees, 'EMP008', 'EMP005')).toBe(false);
+
+    // Manager subtree & teammates away detection
+    const arjunTeam = getTeamSubtreeIds(compA.employees, 'EMP005');
+    expect(arjunTeam).toContain('EMP006');
+    expect(arjunTeam).toContain('EMP026');
+    const peersAway = findTeammatesOnLeave('EMP026', '2026-12-14', '2026-12-15', compA.employees, compA.leaves);
+    expect(peersAway.some((p) => p.empId === 'EMP006')).toBe(true);
+
+    // Punch shift late mark & hours calculation
+    expect(computePunchMetrics('09:15', '18:30', '09:30', 15)).toEqual({ workedHours: 9.25, isLate: false, code: 'P' });
+    expect(computePunchMetrics('09:50', '18:50', '09:30', 15)).toEqual({ workedHours: 9, isLate: true, code: 'LP' });
+  });
+});
+
+describe('M2 Org Chart Hierarchy, Bulk Import Preview & Privacy Masking', () => {
+  const root = createInitialMultiCompanyState();
+  const compA = root.companies.comp_nexacore;
+  const compB = root.companies.comp_veridian;
+
+  it('builds a clean single-root 4-level React Flow org tree with zero node collisions', () => {
+    const graph = buildOrgHierarchyGraph(compA.employees);
+    expect(graph.stats.totalNodes).toBe(40); // 39 Active + 1 Notice Period (EMP009)
+    expect(graph.stats.maxDepth).toBe(4);
+    expect(graph.nodes.filter((n) => n.position.y === 0).length).toBe(1); // Single CEO root
+
+    // When a manager exits (EMP009 -> Exited), their report (EMP010) attaches safely under VP Operations EMP016
+    const withExitedMgr = compA.employees.map((e) =>
+      e.id === 'EMP009' ? { ...e, status: 'Exited' } : e
+    );
+    const activeOnlyGraph = buildOrgHierarchyGraph(withExitedMgr);
+    expect(activeOnlyGraph.stats.totalNodes).toBe(39);
+    expect(activeOnlyGraph.edges.some((e) => e.source === 'EMP016' && e.target === 'EMP010')).toBe(true);
+
+    // Ensure compact total tree width and zero overlapping 246x96 cards
+    const maxX = Math.max(...graph.nodes.map((n) => n.position.x));
+    expect(maxX).toBeLessThan(3800);
+    for (let i = 0; i < graph.nodes.length; i += 1) {
+      for (let j = i + 1; j < graph.nodes.length; j += 1) {
+        const a = graph.nodes[i].position;
+        const b = graph.nodes[j].position;
+        const overlapsX = Math.abs(a.x - b.x) < 246;
+        const overlapsY = Math.abs(a.y - b.y) < 96;
+        expect(overlapsX && overlapsY).toBe(false);
+      }
+    }
+
+    // Branch collapse hides subtree cleanly
+    const collapsedGraph = buildOrgHierarchyGraph(compA.employees, {
+      collapsedIds: ['EMP014'],
+    });
+    expect(collapsedGraph.nodes.some((n) => n.id === 'EMP005')).toBe(false);
+    expect(collapsedGraph.stats.totalNodes).toBeLessThan(graph.stats.totalNodes);
+
+    // Search highlights matching leaf and full reporting chain up to CEO
+    const searched = buildOrgHierarchyGraph(compA.employees, { searchQuery: 'Karthik' });
+    expect(searched.matchingIds).toContain('EMP008');
+    expect(searched.highlightedIds).toEqual(expect.arrayContaining(['EMP008', 'EMP007', 'EMP015', 'EMP011']));
+  });
+
+  it('validates CSV/Excel bulk employee import rows row-by-row and exports clean workbooks', async () => {
+    expect(generateCompanyEmployeeId(compA.employees)).toBe('EMP041');
+    expect(generateCompanyEmployeeId(compB.employees)).toBe('VR013');
+    expect(maskPan('ABCDE1234F')).toBe('ABxxxxx34F');
+    expect(maskBankAccount('998877664101')).toBe('XXXX-XXXX-4101');
+
+    const csv = [
+      'Name,Designation,Department,Email,Mobile,Joining Date,Location,Manager,Basic Salary',
+      'Meera Kulkarni,QA Lead,IT,meera.k@nexacore.demo,9876540123,2026-12-15,Bengaluru,Arjun Reddy,30000',
+      ',Analyst,IT,ceo@nexacore.demo,123,bad-date,Mumbai,Unknown Boss,2000',
+    ].join('\n');
+
+    const parsed = parseCsvText(csv);
+    expect(parsed.length).toBe(2);
+
+    const preview = validateBulkEmployeeRows(parsed, compA.employees, compA.departments);
+    expect(preview.validCount).toBe(1);
+    expect(preview.errorCount).toBe(1);
+    expect(preview.rows[0].assignedId).toBe('EMP041');
+    expect(preview.rows[0].employeeRecord.managerId).toBe('EMP005');
+    expect(preview.rows[0].employeeRecord.salaryStructure.basic).toBe(30000);
+    expect(preview.rows[1].errors.length).toBeGreaterThanOrEqual(4);
+
+    const docs = getEmployeeDocumentsList(compA.employees.find((e) => e.id === 'EMP004'), compA.onboardings, compA.onboarding);
+    expect(docs.length).toBeGreaterThanOrEqual(5);
+
+    const xlsxBuf = await buildEmployeeMasterWorkbook(compA.employees, compA.salaryStructures, {
+      companyName: compA.name,
+    });
+    expect(xlsxBuf.byteLength).toBeGreaterThan(2500);
+  });
+});
+
+describe('M3 Live Attendance, Breaks, Who-Is-In & FullCalendar Leave Rules', () => {
+  const root = createInitialMultiCompanyState();
+  const compA = root.companies.comp_nexacore;
+
+  it('deducts break minutes accurately when computing worked hours and builds Who Is In board', () => {
+    const breakMins = calculateTotalBreakMinutes([
+      { startAt: '2026-12-14T13:00:00', endAt: '2026-12-14T13:45:00' },
+    ]);
+    expect(breakMins).toBe(45);
+    expect(computePunchMetrics('09:15', '18:30', '09:30', 15, breakMins)).toEqual({
+      workedHours: 8.5,
+      isLate: false,
+      code: 'P',
+    });
+
+    const punchesToday = {
+      ...compA.punchesByDate['2026-12-14'],
+      EMP008: {
+        empId: 'EMP008',
+        date: '2026-12-14',
+        checkInAt: '2026-12-14T09:20:00',
+        checkOutAt: null,
+        isLate: false,
+        breaks: [{ startAt: '2026-12-14T13:00:00', endAt: null }],
+        locationNote: 'Bengaluru Office',
+      },
+    };
+    const board = buildLiveWhoIsInBoard({
+      employees: compA.employees,
+      punchesToday,
+      monthAttendanceMap: compA.attendanceByMonth['2026-12'],
+      dayIndex: 13,
+      shifts: compA.shifts,
+    });
+    expect(board.summary.total).toBe(40);
+    expect(board.summary.onBreak).toBe(1);
+    expect(board.entries.find((e) => e.empId === 'EMP008').boardStatus).toBe('On Break');
+  });
+
+  it('generates color-coded leave calendar events, supports exclusive FullCalendar end dates, and validates approval balance excluding self', () => {
+    const eventsCompany = buildLeaveCalendarEvents({
+      leaves: compA.leaves,
+      holidays: compA.holidays,
+      employees: compA.employees,
+      scope: 'company',
+    });
+    const l009 = eventsCompany.find((ev) => ev.id === 'leave-L009');
+    expect(l009.backgroundColor).toBe('#D97706'); // SL -> Amber
+    expect(l009.end).toBe('2026-12-16'); // Inclusive Dec 15 -> exclusive Dec 16
+
+    const eventsSelf = buildLeaveCalendarEvents({
+      leaves: compA.leaves,
+      holidays: compA.holidays,
+      employees: compA.employees,
+      scope: 'self',
+      viewerEmpId: 'EMP008',
+    });
+    expect(eventsSelf.some((ev) => ev.id === 'leave-L013')).toBe(true);
+    expect(eventsSelf.some((ev) => ev.id === 'leave-L009')).toBe(false);
+
+    // Recheck pending request at approval ignoring its own reservation succeeds
+    const req = compA.leaves.find((l) => l.id === 'L009');
+    const approvalRecheck = validateLeaveRequestV2(req, {
+      leaves: compA.leaves,
+      leaveUsedTillOct: compA.leaveUsedTillOct,
+      settings: compA.settings,
+      holidays: compA.holidays,
+      payrollRuns: compA.payrollRuns,
+      ignoreRequestId: req.id,
+    });
+    expect(approvalRecheck.valid).toBe(true);
+
+    // Attendance calendar handles 28-day Feb month cleanly
+    const febEvents = buildAttendanceCalendarEvents({
+      employee: compA.employees[0],
+      monthStr: '2027-02',
+      monthAttendanceRow: Array(28).fill('P'),
+      holidays: compA.holidays,
+    });
+    expect(febEvents.length).toBe(28);
   });
 });

@@ -78,6 +78,26 @@ export function maskSalary() {
 }
 
 /**
+ * Masks PAN IDs (e.g. ABxxxxx34F).
+ */
+export function maskPan(pan) {
+  if (!pan) return '-';
+  const s = String(pan).trim();
+  if (s.length < 5) return 'xxxxx';
+  return `${s.slice(0, 2)}xxxxx${s.slice(-3)}`;
+}
+
+/**
+ * Masks bank account numbers, showing only the trailing 4 digits.
+ */
+export function maskBankAccount(account) {
+  if (!account) return '-';
+  const clean = String(account).replace(/\s+/g, '');
+  if (clean.length <= 4) return 'xxxx';
+  return `XXXX-XXXX-${clean.slice(-4)}`;
+}
+
+/**
  * Generates the next employee ID like EMP011 from the existing employee list.
  */
 export function generateNextEmployeeId(employees = []) {
@@ -90,6 +110,32 @@ export function generateNextEmployeeId(employees = []) {
     }
   }
   return `EMP${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+/**
+ * Generates the next company-scoped employee ID preserving existing prefixes (e.g., VR013 vs EMP041).
+ */
+export function generateCompanyEmployeeId(employees = [], fallbackPrefix = 'EMP') {
+  const prefixes = {};
+  for (const emp of employees) {
+    const m = /^([A-Z]+)(\d+)$/i.exec(emp.id || '');
+    if (m) {
+      const p = m[1].toUpperCase();
+      prefixes[p] = (prefixes[p] || 0) + 1;
+    }
+  }
+  const dominantPrefix =
+    Object.entries(prefixes).sort((a, b) => b[1] - a[1])[0]?.[0] || fallbackPrefix;
+  let maxNum = 0;
+  const rx = new RegExp(`^${dominantPrefix}(\\d+)$`, 'i');
+  for (const emp of employees) {
+    const match = rx.exec(emp.id || '');
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > maxNum) maxNum = num;
+    }
+  }
+  return `${dominantPrefix}${String(maxNum + 1).padStart(3, '0')}`;
 }
 
 const ONES = [

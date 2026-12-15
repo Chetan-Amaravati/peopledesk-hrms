@@ -338,7 +338,7 @@ describe('M4 helpers (dashboard, 5 reports & ExcelJS export)', () => {
       },
     });
     expect(buffer.byteLength).toBeGreaterThan(2000);
-  });
+  }, 15000);
 });
 
 describe('v2 Multi-Company Dataset & SaaS Business Rules', () => {

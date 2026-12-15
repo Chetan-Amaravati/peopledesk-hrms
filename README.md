@@ -42,23 +42,6 @@ Additional UX highlights: `Ctrl + K` Quick Jump command modal, persistent `local
 |---|---|
 | ![Payslip](screenshots/payslip.png) | ![Reports](screenshots/reports.png) |
 
-### Latest v2 Screenshots
-
-| Dashboard | Employees |
-|---|---|
-| ![v2 Dashboard](screenshots/v2-dashboard.png) | ![v2 Employees](screenshots/v2-employees.png) |
-
-| Org Chart | Attendance |
-|---|---|
-| ![v2 Org Chart](screenshots/v2-org-chart.png) | ![v2 Attendance](screenshots/v2-attendance.png) |
-
-| Leave | Payroll |
-|---|---|
-| ![v2 Leave](screenshots/v2-leave.png) | ![v2 Payroll](screenshots/v2-payroll.png) |
-
-| Reports | Live Dashboard |
-|---|---|
-| ![v2 Reports](screenshots/v2-reports.png) | ![v2 Live Dashboard](screenshots/v2-live-dashboard.png) |
 
 ---
 

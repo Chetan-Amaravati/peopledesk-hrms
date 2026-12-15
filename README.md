@@ -28,37 +28,37 @@ Additional UX highlights: `Ctrl + K` Quick Jump command modal, persistent `local
 
 ---
 
-## Screenshots (`1440 × 900`)
+## PeopleDesk v2 Screenshots (`1600 × 1000`)
 
-| Dashboard | Employees Directory |
-|---|---|
-| ![Dashboard](screenshots/dashboard.png) | ![Employees](screenshots/employees.png) |
+Captured from the NexaCore HR Admin demo at a desktop viewport. Select an image to open it at full size.
 
-| Attendance Register | Payroll & Statutory |
-|---|---|
-| ![Attendance](screenshots/attendance.png) | ![Payroll](screenshots/payroll.png) |
+### Dashboard
 
-| Printable Payslip (`EMP008`) | Management Reports (`R1`–`R5`) |
-|---|---|
-| ![Payslip](screenshots/payslip.png) | ![Reports](screenshots/reports.png) |
+[![PeopleDesk HR Admin dashboard](screenshots/v2-dashboard.png)](screenshots/v2-dashboard.png)
 
-### PeopleDesk v2 Screenshots
+### Employees Directory
 
-| Dashboard | Employees |
-|---|---|
-| ![Dashboard](screenshots/v2-dashboard.png) | ![Employees](screenshots/v2-employees.png) |
+[![Employee directory with masked contact and salary fields](screenshots/v2-employees.png)](screenshots/v2-employees.png)
 
-| Org Chart | Attendance |
-|---|---|
-| ![Org Chart](screenshots/v2-org-chart.png) | ![Attendance](screenshots/v2-attendance.png) |
+### Organization Chart
 
-| Leave | Payroll |
-|---|---|
-| ![Leave](screenshots/v2-leave.png) | ![Payroll](screenshots/v2-payroll.png) |
+[![Four-level organization chart and employee inspector](screenshots/v2-org-chart.png)](screenshots/v2-org-chart.png)
 
-| Reports | |
-|---|---|
-| ![Reports](screenshots/v2-reports.png) | |
+### Attendance Register
+
+[![Live attendance register and today's check-in board](screenshots/v2-attendance.png)](screenshots/v2-attendance.png)
+
+### Leave Management
+
+[![Leave balances and November 2026 calendar](screenshots/v2-leave.png)](screenshots/v2-leave.png)
+
+### Payroll & Statutory
+
+[![Payroll register with statutory calculations](screenshots/v2-payroll.png)](screenshots/v2-payroll.png)
+
+### HR Reports
+
+[![Employee Master report with Excel and PDF export controls](screenshots/v2-reports.png)](screenshots/v2-reports.png)
 
 
 ---
@@ -115,7 +115,7 @@ peopledesk-hrms/
 │   ├── workflow-explanation.md        # End-to-end HR workflow documentation
 │   └── antigravity-master-prompt.md   # Build milestone specification
 ├── exports/                           # R1–R5 Excel files exported from the app
-└── screenshots/                       # Original and v2 desktop screenshots at 1440×900 / 1280×720
+└── screenshots/                       # Current v2 desktop screenshots at 1600×1000
 ```
 
 ---

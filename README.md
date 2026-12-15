@@ -42,6 +42,24 @@ Additional UX highlights: `Ctrl + K` Quick Jump command modal, persistent `local
 |---|---|
 | ![Payslip](screenshots/payslip.png) | ![Reports](screenshots/reports.png) |
 
+### PeopleDesk v2 Screenshots
+
+| Dashboard | Employees |
+|---|---|
+| ![Dashboard](screenshots/v2-dashboard.png) | ![Employees](screenshots/v2-employees.png) |
+
+| Org Chart | Attendance |
+|---|---|
+| ![Org Chart](screenshots/v2-org-chart.png) | ![Attendance](screenshots/v2-attendance.png) |
+
+| Leave | Payroll |
+|---|---|
+| ![Leave](screenshots/v2-leave.png) | ![Payroll](screenshots/v2-payroll.png) |
+
+| Reports | |
+|---|---|
+| ![Reports](screenshots/v2-reports.png) | |
+
 
 ---
 
@@ -120,4 +138,4 @@ npm run build   # Builds production bundle into app/dist
 2. Set **Root Directory** to `app` and **Framework Preset** to `Vite`.
 3. Leave Environment Variables empty and deploy — `app/vercel.json` handles direct route refreshes.
 
-The live demo is configured to follow pushes to the `main` branch. GitHub Actions is not currently configured; Vercel performs the deployment from GitHub pushes.
+The live demo follows pushes to the `main` branch. GitHub Actions validates tests and builds through `.github/workflows/ci.yml`, and Vercel deploys successful repository updates.
